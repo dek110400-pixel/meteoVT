@@ -44,6 +44,21 @@ const FLY_ZOOM = 12;
 function MapController({ point, fly, onClear }: { point: { lat: number; lon: number } | null; fly?: number; onClear: () => void }) {
   const map = useMap();
   useMapEvent('click', onClear);
+  // iPhone (app sulla Home): al ritorno dal background o dopo una rotazione la mappa può avere misure vecchie
+  // e restare grigia; si rimisura il contenitore e si richiedono le tile mancanti.
+  useEffect(() => {
+    const fix = () => {
+      if (document.visibilityState === 'visible') map.invalidateSize();
+    };
+    document.addEventListener('visibilitychange', fix);
+    window.addEventListener('pageshow', fix);
+    window.addEventListener('orientationchange', fix);
+    return () => {
+      document.removeEventListener('visibilitychange', fix);
+      window.removeEventListener('pageshow', fix);
+      window.removeEventListener('orientationchange', fix);
+    };
+  }, [map]);
   useEffect(() => {
     if (!point) return;
     const reveal = () => {

@@ -16,15 +16,28 @@ const hourLabel = (i: number) => (ZERO_HOURS[i] === 0 ? 'ora' : `+${ZERO_HOURS[i
 
 const KEY = 'meteo:layer';
 
-/** Layer attivo, salvato in localStorage così resta dopo un refresh della pagina. */
+/**
+ * Layer attivo, salvato in localStorage così resta dopo un refresh della pagina.
+ * Lo zero termico (il layer più pesante) non si riapre da solo: se su telefono la pagina si chiude per memoria,
+ * alla riapertura si riparte dalla temperatura invece di ricadere nello stesso problema.
+ */
 export function useLayer() {
   const [layer, setLayer] = useState<Layer>(() => {
-    const saved = localStorage.getItem(KEY);
-    return LAYERS.some((l) => l.id === saved) ? (saved as Layer) : 'temp';
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(KEY);
+    } catch {
+      /* storage non disponibile */
+    }
+    return saved !== 'zero' && LAYERS.some((l) => l.id === saved) ? (saved as Layer) : 'temp';
   });
   const set = (l: Layer) => {
     setLayer(l);
-    localStorage.setItem(KEY, l);
+    try {
+      localStorage.setItem(KEY, l);
+    } catch {
+      /* storage non disponibile: il layer vale solo per questa visita */
+    }
   };
   return [layer, set] as const;
 }

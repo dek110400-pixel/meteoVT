@@ -12,32 +12,51 @@ const DEM_MAX_ZOOM = 14; // oltre si ingrandisce la tile del livello 14 (~10 m/p
 const ICE: [number, number, number, number] = [111, 168, 214, 92]; // RGBA, alpha 0–255
 const LINE: [number, number, number, number] = [22, 74, 128, 255];
 
-const demCache = new Map<string, Promise<Float32Array | null>>();
+// Memoria contenuta: su iPhone Safari chiude la pagina se JS + canvas superano pochi centinaia di MB.
+// Quote in Int16 (metri interi: 128 KB per tile invece di 256 KB), cache limitata, un solo canvas di decodifica.
+const DEM_CACHE_MAX = 96;
+const demCache = new Map<string, Promise<Int16Array | null>>();
+let decodeCtx: CanvasRenderingContext2D | null = null;
 
-/** Scarica e decodifica una tile di quote (256×256). null se non disponibile (es. mare). */
-function loadDem(z: number, x: number, y: number): Promise<Float32Array | null> {
+function decode(img: HTMLImageElement): Int16Array | null {
+  if (!decodeCtx) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    decodeCtx = c.getContext('2d', { willReadFrequently: true });
+    if (!decodeCtx) return null; // canvas non disponibile (memoria esaurita): niente zero termico, la mappa resta
+  }
+  decodeCtx.clearRect(0, 0, 256, 256);
+  decodeCtx.drawImage(img, 0, 0);
+  const d = decodeCtx.getImageData(0, 0, 256, 256).data;
+  const out = new Int16Array(256 * 256);
+  for (let i = 0; i < out.length; i++) out[i] = Math.max(-32768, Math.min(32767, Math.round(d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768)));
+  return out;
+}
+
+/** Scarica e decodifica una tile di quote (256×256). null se non disponibile (es. mare) o se la decodifica fallisce. */
+function loadDem(z: number, x: number, y: number): Promise<Int16Array | null> {
   const key = `${z}/${x}/${y}`;
   let p = demCache.get(key);
-  if (!p) {
-    p = new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        const c = document.createElement('canvas');
-        c.width = c.height = 256;
-        const ctx = c.getContext('2d', { willReadFrequently: true })!;
-        ctx.drawImage(img, 0, 0);
-        const d = ctx.getImageData(0, 0, 256, 256).data;
-        const out = new Float32Array(256 * 256);
-        for (let i = 0; i < out.length; i++) out[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
-        resolve(out);
-      };
-      img.onerror = () => resolve(null);
-      img.src = DEM(z, x, y);
-    });
-    if (demCache.size > 400) demCache.clear();
+  if (p) {
+    demCache.delete(key); // riletta: torna in fondo, così si scartano per prime le tile meno recenti
     demCache.set(key, p);
+    return p;
   }
+  p = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        resolve(decode(img));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = DEM(z, x, y);
+  });
+  demCache.set(key, p);
+  while (demCache.size > DEM_CACHE_MAX) demCache.delete(demCache.keys().next().value!);
   return p;
 }
 
@@ -76,11 +95,14 @@ async function demSampler(c: L.Coords): Promise<{ S: number; h: (px: number, py:
   return { S: 256, h: (px, py) => dem[Math.floor(oy + py / k) * 256 + Math.floor(ox + px / k)] };
 }
 
+/** Tile già tolte dalla mappa: se la quota arriva dopo, non si ridisegnano (resterebbero canvas pieni in memoria). */
+const unloaded = new WeakSet<HTMLCanvasElement>();
+
 async function drawTile(canvas: HTMLCanvasElement, c: L.Coords, grid: FreezingGrid, hour: number) {
   const values = grid.values[hour];
   if (!values) return;
   const dem = await demSampler(c);
-  if (!dem) return;
+  if (!dem || unloaded.has(canvas)) return;
   const { S } = dem;
   canvas.width = canvas.height = S;
 
@@ -103,7 +125,8 @@ async function drawTile(canvas: HTMLCanvasElement, c: L.Coords, grid: FreezingGr
     if ((px < S - 1 && diff(i + 1)) || (i + S < S * S && diff(i + S))) edge[i] = 1;
   }
   const thick = c.z >= 11; // da vicino ~2 px a schermo, da lontano ~1 px come una curva di livello stampata
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return; // limite di memoria dei canvas raggiunto (iOS): tile vuota invece di un errore
   const img = ctx.createImageData(S, S);
   const d = img.data;
   for (let i = 0; i < S * S; i++) {
@@ -146,6 +169,12 @@ export function FreezingLayer({ grid, hour }: Props) {
       },
     });
     const l: L.GridLayer = new (Layer as any)({ pane: 'freezing', tileSize: 256, maxZoom: 17, updateWhenIdle: true, keepBuffer: 1 });
+    // iOS conta la memoria dei canvas finché non vengono svuotati: le tile tolte dalla mappa si liberano subito
+    l.on('tileunload', (e: L.TileEvent) => {
+      const c = e.tile as unknown as HTMLCanvasElement;
+      unloaded.add(c);
+      c.width = c.height = 0;
+    });
     l.addTo(map);
     layer.current = l;
     return () => {
