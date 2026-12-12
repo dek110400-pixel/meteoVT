@@ -27,7 +27,13 @@ export function useFavorites() {
       return prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k];
     });
   }, []);
-  useEffect(() => localStorage.setItem(KEY, JSON.stringify(list)), [list]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(list));
+    } catch {
+      /* archivio pieno o bloccato: i preferiti restano finché la pagina è aperta */
+    }
+  }, [list]);
   const has = useCallback((kind: FavKind, id: string) => list.includes(favKey(kind, id)), [list]);
   return { list, toggle, has };
 }

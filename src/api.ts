@@ -8,6 +8,7 @@ export function useFeed<T>(url: string) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
+  const loadedAt = useRef(0); // ora dell'ultimo caricamento riuscito
 
   const load = useCallback(async () => {
     if (inFlight.current) return;
@@ -18,6 +19,7 @@ export function useFeed<T>(url: string) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setData(await res.json());
       setError(null);
+      loadedAt.current = Date.now();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -26,10 +28,17 @@ export function useFeed<T>(url: string) {
     }
   }, [url]);
 
+  // Ogni 10 minuti, ma solo con la pagina in vista; quando l'app torna in primo piano (es. riaperta dalla Home
+  // dell'iPhone, dove i timer restano fermi in background) ricarica subito se i dati hanno più di 10 minuti.
   useEffect(() => {
-    load();
-    const t = setInterval(load, AUTO_REFRESH_MS);
-    return () => clearInterval(t);
+    const refresh = () => document.visibilityState === 'visible' && Date.now() - loadedAt.current >= AUTO_REFRESH_MS && load();
+    refresh();
+    const t = setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [load]);
 
   return { data, loading, error, reload: load };

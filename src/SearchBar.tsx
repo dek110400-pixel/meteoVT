@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Camera, MapPin, Search, X } from 'lucide-react';
 import type { Station, Webcam } from '../server/types';
 import type { Place } from '../server/geocode';
@@ -22,8 +22,6 @@ export function SearchBar({ stations, webcams, onPickPlace, onPickItem, onClose 
   const [q, setQ] = useState('');
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
 
   const local = useMemo(() => {
     const n = norm(q.trim());
@@ -53,7 +51,7 @@ export function SearchBar({ stations, webcams, onPickPlace, onPickItem, onClose 
       <form className="search-form" onSubmit={submit}>
         <Search size={20} aria-hidden="true" className="search-ico" />
         <input
-          ref={input}
+          autoFocus
           type="search"
           enterKeyHint="search"
           value={q}

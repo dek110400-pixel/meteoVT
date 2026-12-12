@@ -141,7 +141,7 @@ export default function App() {
   const [favsOpen, setFavsOpen] = useState(false);
   const pickFav = useCallback((kind: FavKind, id: string) => {
     setSel({ kind, id, fly: Date.now() });
-    if (window.innerWidth < 760) setFavsOpen(false); // su telefono il pannello coprirebbe la mappa
+    if (matchMedia('(max-width: 759px)').matches) setFavsOpen(false); // su telefono il pannello coprirebbe la mappa (stessa soglia del CSS)
   }, []);
   // Ricerca: località scelta (segnaposto + riquadro con stazione e webcam più vicine)
   const [searchOpen, setSearchOpen] = useState(false);
@@ -164,6 +164,12 @@ export default function App() {
     setSel(null);
     setPlace(null);
   }, []);
+  // Esc chiude la scheda aperta (la ricerca gestisce già il suo Esc)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !searchOpen && clearAll();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [searchOpen, clearAll]);
   const point = station ?? cam ?? (sel ? null : place);
   const fly = sel?.fly ?? (sel ? undefined : place?.fly);
 

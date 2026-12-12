@@ -19,12 +19,21 @@ const KEY = 'meteo:layer';
 /** Layer attivo, salvato in localStorage così resta dopo un refresh della pagina. */
 export function useLayer() {
   const [layer, setLayer] = useState<Layer>(() => {
-    const saved = localStorage.getItem(KEY);
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(KEY);
+    } catch {
+      /* archivio del browser non disponibile: layer predefinito */
+    }
     return LAYERS.some((l) => l.id === saved) ? (saved as Layer) : 'temp';
   });
   const set = (l: Layer) => {
     setLayer(l);
-    localStorage.setItem(KEY, l);
+    try {
+      localStorage.setItem(KEY, l);
+    } catch {
+      /* non salvabile (archivio pieno o bloccato): vale solo per questa sessione */
+    }
   };
   return [layer, set] as const;
 }
