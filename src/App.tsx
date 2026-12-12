@@ -10,6 +10,7 @@ import type { Place } from '../server/geocode';
 import { useFeed } from './api';
 import { clock } from './format';
 import { nearest } from './geo';
+import { matchStationCams } from './camMatch';
 import { clusterLabel, placeIcon, stationIcon, webcamIcon } from './icons';
 import { MarkerLayer } from './MarkerLayer';
 import { LayerPanel, tempRange, useLayer, ZERO_HOURS } from './LayerPanel';
@@ -24,6 +25,7 @@ import { StationSheet } from './StationSheet';
 import { WebcamSheet } from './WebcamSheet';
 
 const BOUNDS = L.latLngBounds([44.7, 10.3], [47.2, 13.2]); // Veneto + Trentino con margine
+/** Raggio "della zona": quali webcam disegnare sulla mappa e la webcam più vicina a una località cercata. */
 const CAM_RADIUS_KM = 10;
 
 // Attribuzioni richieste dalle licenze (CC-BY-SA mappa, CC BY 4.0 dati, link a Windy), in forma breve per il telefono.
@@ -125,7 +127,9 @@ export default function App() {
 
   const station = sel?.kind === 'station' ? (stations.find((s) => s.id === sel.id) ?? null) : null;
   const cam = sel?.kind === 'webcam' ? (webcams.find((c) => c.id === sel.id) ?? null) : null;
-  const stationCam = useMemo(() => (station ? nearest(station, webcams, CAM_RADIUS_KM) : null), [station, webcams]);
+  // Webcam della stazione: abbinamento severo (stesso posto, quota simile), mai "la più vicina nei dintorni"
+  const camByStation = useMemo(() => matchStationCams(stations, webcams), [stations, webcams]);
+  const stationCam = station ? (camByStation.get(station.id) ?? null) : null;
   const version = wc.data?.generatedAt ?? '';
 
   const reload = useCallback(() => {

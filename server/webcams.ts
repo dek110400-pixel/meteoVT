@@ -30,7 +30,7 @@ export async function fetchWindy(key = process.env.WINDY_API_KEY): Promise<Webca
       name: cleanTitle(String(w.title)),
       lat: Number(w.location.latitude),
       lon: Number(w.location.longitude),
-      elevation: null, // Windy non fornisce la quota
+      elevation: null, // Windy non fornisce la quota: la aggiunge addElevations()
       imageUrl: w.images.current.preview, // 400×224, URL valido ~15 min (piano free)
       pageUrl: w.urls?.detail ?? `https://windy.com/webcams/${w.webcamId}`, // link a windy.com obbligatorio
       updatedAt: w.lastUpdatedOn ?? null,
@@ -103,6 +103,34 @@ export async function fetchArpavWebcams(): Promise<Webcam[]> {
     }));
 }
 
+// ---------- quota delle webcam ----------
+// Né Windy né ARPAV danno la quota. La ricavo dal modello del terreno di Open-Meteo (Copernicus DEM 90 m, gratuito,
+// già usato per le previsioni): serve solo a scartare abbinamenti webcam–stazione con dislivello troppo grande.
+// Se il servizio non risponde, la quota resta null e l'abbinamento diventa più severo (vedi src/camMatch.ts).
+const ELEV_URL = 'https://api.open-meteo.com/v1/elevation';
+const ELEV_BATCH = 100; // massimo punti per richiesta
+const elevCache = new Map<string, number>(); // la quota del terreno non cambia: cache per tutta la vita dell'istanza
+const elevKey = (c: { lat: number; lon: number }) => `${c.lat.toFixed(4)},${c.lon.toFixed(4)}`;
+
+export async function addElevations(cams: Webcam[]): Promise<Webcam[]> {
+  const missing = [...new Set(cams.filter((c) => c.elevation == null && !elevCache.has(elevKey(c))).map(elevKey))];
+  const batches: string[][] = [];
+  for (let i = 0; i < missing.length; i += ELEV_BATCH) batches.push(missing.slice(i, i + ELEV_BATCH));
+  await mapLimit(batches, 3, async (keys) => {
+    try {
+      const lat = keys.map((k) => k.split(',')[0]).join(',');
+      const lon = keys.map((k) => k.split(',')[1]).join(',');
+      const json = JSON.parse(await fetchText(`${ELEV_URL}?latitude=${lat}&longitude=${lon}`)) as { elevation?: unknown[] };
+      json.elevation?.forEach((e, i) => {
+        if (typeof e === 'number' && Number.isFinite(e)) elevCache.set(keys[i], Math.round(e));
+      });
+    } catch {
+      /* quota non disponibile: resta null */
+    }
+  });
+  return cams.map((c) => (c.elevation != null ? c : { ...c, elevation: elevCache.get(elevKey(c)) ?? null }));
+}
+
 // ---------- unione ----------
 export interface WebcamsPayload { generatedAt: string; webcams: Webcam[]; errors: SourceError[] }
 
@@ -118,7 +146,7 @@ async function load(): Promise<WebcamsPayload> {
   const arpav = a.status === 'fulfilled' ? a.value : (errors.push({ source: 'arpav', message: `webcam: ${a.reason?.message ?? a.reason}` }), []);
   // Stessa webcam in entrambe le fonti: tengo quella Windy (immagine https, ora affidabile).
   const unique = arpav.filter((c) => !windy.some((x) => near(x, c)));
-  return { generatedAt: new Date().toISOString(), webcams: [...windy, ...unique], errors };
+  return { generatedAt: new Date().toISOString(), webcams: await addElevations([...windy, ...unique]), errors };
 }
 
 export function getWebcams(): Promise<WebcamsPayload> {

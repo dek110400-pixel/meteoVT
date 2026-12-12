@@ -37,7 +37,7 @@ export function WebcamImage({ cam, version, caption }: Props) {
           {failed ? (
             <span className="cam-missing">Immagine non disponibile</span>
           ) : (
-            <img src={src} alt={`Webcam ${cam.name}`} decoding="async" onError={() => setFailed(true)} />
+            <img key={src} src={src} alt={`Webcam ${cam.name}`} decoding="async" onError={() => setFailed(true)} />
           )}
         </a>
       )}

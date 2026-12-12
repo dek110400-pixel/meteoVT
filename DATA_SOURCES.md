@@ -241,3 +241,11 @@ Nessuna fonte nuova: gli stessi file per stazione già usati per i dati live con
 - **Calcolo nel browser:** per ogni pixel, zero termico interpolato (bilineare) tra i 4 punti di griglia; se la quota del terreno
   supera lo zero termico il terreno è "sotto 0 °C". La linea è il confine tra le due zone. Fuori griglia o senza quota: niente disegno.
 - È una **previsione di modello** su un rilievo a ~10–40 m: indicativa, non una misura (scritto in legenda).
+
+## Quota delle webcam (Open-Meteo Elevation API)
+
+- Endpoint: `https://api.open-meteo.com/v1/elevation?latitude=…&longitude=…` (fino a 100 punti per richiesta)
+- Fonte: Copernicus DEM GLO-90 (90 m). Gratuito, nessuna chiave. Attribuzione: Open-Meteo (CC BY 4.0)
+- Uso: Windy e ARPAV non danno la quota delle webcam; quella del terreno serve solo a scartare gli abbinamenti
+  webcam–stazione con troppo dislivello. Se il servizio non risponde la quota resta `null` e l'abbinamento
+  accetta solo webcam entro 500 m dalla stazione.

@@ -14,7 +14,7 @@ interface Props {
 export function WebcamSheet({ cam, version, onClose, fav, onToggleFav }: Props) {
   return (
     <section className="sheet" aria-label={`Webcam ${cam.name}`}>
-      <WebcamImage cam={cam} version={version} />
+      <WebcamImage key={cam.id} cam={cam} version={version} />
       <header className="sheet-head">
         <div>
           <h2>{cam.name}</h2>

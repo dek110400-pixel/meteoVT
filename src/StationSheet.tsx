@@ -1,18 +1,26 @@
 import { X } from 'lucide-react';
 import { StarButton } from './StarButton';
-import type { Station, Webcam } from '../server/types';
+import type { Station } from '../server/types';
+import type { CamMatch } from './camMatch';
 import { age, cardinalWord, fmt, isStale, SOURCE_LABEL, when } from './format';
 import { WindArrow } from './WindArrow';
 import { WebcamImage } from './WebcamImage';
 import { HistoryCharts } from './HistoryCharts';
 import { nowValue, useForecast } from './useForecast';
 
+/** "Passo Rolle · 1.990 m · a 300 m": nome e quota, così si sa sempre quale webcam si sta guardando. */
+function camCaption(c: CamMatch): string {
+  const dist = c.km < 1 ? `${Math.round(c.km * 100) * 10} m` : `${c.km.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km`;
+  const quota = c.item.elevation != null ? ` · ${Math.round(c.item.elevation).toLocaleString('it-IT')} m` : '';
+  return `${c.item.name}${quota} · a ${dist}`;
+}
+
 const nd = (v: number | null) => (v == null ? 'nd' : '');
 
 interface Props {
   station: Station;
-  /** Webcam più vicina entro 10 km, se esiste. */
-  cam: { item: Webcam; km: number } | null;
+  /** Webcam della stazione (stesso posto e quota simile), se esiste: vedi camMatch.ts. */
+  cam: CamMatch | null;
   version: string;
   onClose: () => void;
   fav: boolean;
@@ -26,11 +34,8 @@ export function StationSheet({ station: s, cam, version, onClose, fav, onToggleF
   return (
     <section className="sheet" aria-label={`Stazione ${s.name}`}>
       {cam && (
-        <WebcamImage
-          cam={cam.item}
-          version={version}
-          caption={`webcam a ${cam.km < 1 ? `${Math.round(cam.km * 1000)} m` : `${cam.km.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km`}`}
-        />
+        // key: cambiando stazione il componente riparte da zero (niente immagine o stato della webcam precedente)
+        <WebcamImage key={cam.item.id} cam={cam.item} version={version} caption={camCaption(cam)} />
       )}
       <header className="sheet-head">
         <div>
