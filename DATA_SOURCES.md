@@ -249,3 +249,10 @@ Nessuna fonte nuova: gli stessi file per stazione già usati per i dati live con
 - Uso: Windy e ARPAV non danno la quota delle webcam; quella del terreno serve solo a scartare gli abbinamenti
   webcam–stazione con troppo dislivello. Se il servizio non risponde la quota resta `null` e l'abbinamento
   accetta solo webcam entro 500 m dalla stazione.
+
+## Linee del vento (Open-Meteo, modello ICON)
+
+- Endpoint: `https://api.open-meteo.com/v1/forecast` con `hourly=wind_speed_10m,wind_direction_10m&models=icon_seamless`
+  su una griglia di 16 × 19 punti (passo 0,15°, 44,8–47,05 N, 10,4–13,1 E), proxy `/api/wind-grid`
+- Convertito in componenti u/v (m/s); cache 3 ore (~2.400 punti al giorno, sotto il limite gratuito insieme allo zero termico)
+- È una **previsione del modello**, non una misura: le misure restano le frecce delle stazioni. Attribuzione: Open-Meteo (CC BY 4.0)

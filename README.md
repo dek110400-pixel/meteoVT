@@ -6,6 +6,7 @@ Stile "carta escursionistica", pensata per lo smartphone all'aperto.
 
 - ~345 stazioni con temperatura, umidità, vento (velocità, raffica, direzione), pioggia, neve al suolo
 - ~700 webcam; nella scheda di una stazione compare una webcam **solo se è nello stesso posto** (entro 1,5 km e con meno di 150 m di dislivello; fino a 3 km se il nome coincide, es. "Passo Rolle"), con nome, quota e distanza. Ogni webcam appartiene al massimo a una stazione. Regole in `src/camMatch.ts`
+- **Linee del vento animate** (stile Windy) nel layer Vento: vento previsto dal modello ICON per l'ora corrente, stessi colori delle frecce
 - Layer **Temperatura / Vento / Neve** in una banda stretta a sinistra (la scala della temperatura si adatta ai valori di oggi); il layer scelto resta dopo un refresh
 - **Ricerca località** (paesi, rifugi, passi, cime) con segnaposto e stazione/webcam più vicine
 - **Storico 24 ore + previsioni 24/48 ore** nella scheda della stazione, su un'unica linea del tempo: temperatura, vento e raffica, pioggia, neve, neve fresca prevista

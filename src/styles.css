@@ -413,3 +413,5 @@ h1, h2, p, dl, dd { margin: 0; }
 .legend-zero { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font: 500 14px/1.25 var(--cond); color: var(--ink); }
 .legend-zero li { display: flex; align-items: center; gap: 6px; }
 .freezing-tile { width: 256px; height: 256px; } /* canvas a 512 px disegnato in 256: linea nitida anche sugli schermi retina */
+/* linee del vento animate: canvas posizionato da Leaflet nel pane "windflow" */
+.windflow { position: absolute; top: 0; left: 0; pointer-events: none; }

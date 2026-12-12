@@ -15,6 +15,8 @@ import { clusterLabel, placeIcon, stationIcon, webcamIcon } from './icons';
 import { MarkerLayer } from './MarkerLayer';
 import { LayerPanel, tempRange, useLayer, ZERO_HOURS } from './LayerPanel';
 import { FreezingLayer } from './FreezingLayer';
+import { WindFlowLayer } from './WindFlowLayer';
+import type { WindGrid } from '../server/windgrid';
 import type { FreezingGrid } from '../server/freezing';
 import { SearchBar } from './SearchBar';
 import { PlaceCard } from './PlaceCard';
@@ -111,6 +113,27 @@ export default function App() {
       off = true;
     };
   }, [layer, grid.data]);
+  // Linee del vento: griglia del modello caricata solo con il layer Vento attivo (e ricaricata se ha più di un'ora)
+  const [windGrid, setWindGrid] = useState<{ data: WindGrid; at: number } | null>(null);
+  const [windGridState, setWindGridState] = useState<'idle' | 'loading' | 'error'>('idle');
+  useEffect(() => {
+    if (layer !== 'wind' || (windGrid && Date.now() - windGrid.at < 3_600_000)) return;
+    let off = false;
+    setWindGridState('loading');
+    fetch('/api/wind-grid')
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((j: WindGrid) => {
+        if (off) return;
+        setWindGrid({ data: j, at: Date.now() });
+        setWindGridState('idle');
+      })
+      .catch(() => !off && setWindGridState('error'));
+    return () => {
+      off = true;
+    };
+  }, [layer, windGrid]);
+  // ora del modello più vicina ad adesso
+  const windHour = windGrid ? Math.max(0, windGrid.data.times.findIndex((t) => t > Date.now() - 1_800_000)) : 0;
   const gridIdx = grid.data ? Math.min(ZERO_HOURS[zeroHour], grid.data.times.length - 1) : 0;
   const gridVals = grid.data?.values[gridIdx]?.filter((v): v is number => v != null) ?? [];
   const zero = {
@@ -230,6 +253,7 @@ export default function App() {
         <AttributionControl prefix={false} />
         <ZoomButtons />
         {layer === 'zero' && grid.data && <FreezingLayer grid={grid.data} hour={gridIdx} />}
+        {layer === 'wind' && windGrid && windGrid.data.times.length > 0 && <WindFlowLayer grid={windGrid.data} hour={windHour} />}
         <Pane name="cams" style={{ zIndex: 590 }} />
         <MarkerLayer
           items={webcams}
@@ -255,7 +279,7 @@ export default function App() {
         <MapController point={point} fly={fly} onClear={clearAll} />
       </MapContainer>
 
-      <LayerPanel layer={layer} onChange={setLayer} count={withData} range={range} zero={zero} />
+      <LayerPanel layer={layer} onChange={setLayer} count={withData} range={range} zero={zero} flow={windGridState} />
       {place && !sel && placeNear && (
         <PlaceCard place={place} station={placeNear.station} cam={placeNear.cam} version={version} onPick={pickItem} onClose={() => setPlace(null)} />
       )}

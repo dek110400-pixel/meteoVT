@@ -49,10 +49,12 @@ interface Props {
   range: [number, number];
   /** Zero termico: ora scelta (indice in ZERO_HOURS), intervallo nell'area, ora di validità. */
   zero?: { hour: number; onHour: (h: number) => void; min: number | null; max: number | null; at: number | null; state: 'loading' | 'ok' | 'error' };
+  /** Stato delle linee del vento animate (griglia del modello). */
+  flow?: 'idle' | 'loading' | 'error';
 }
 
 /** Banda stretta sul bordo sinistro: 3 layer e la scala compatta. Toccando la scala si apre la legenda completa. */
-export function LayerPanel({ layer, onChange, count, range, zero }: Props) {
+export function LayerPanel({ layer, onChange, count, range, zero, flow = 'idle' }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <div className={`band${open ? ' is-open' : ''}`}>
@@ -87,7 +89,7 @@ export function LayerPanel({ layer, onChange, count, range, zero }: Props) {
       {open && (
         <div className="band-detail" aria-live="polite">
           {layer === 'temp' && <TempLegend range={range} />}
-          {layer === 'wind' && <WindLegend />}
+          {layer === 'wind' && <WindLegend flow={flow} />}
           {layer === 'snow' && <SnowLegend />}
           {layer === 'zero' && zero && <ZeroLegend {...zero} />}
           <p className="legend-foot">
@@ -238,7 +240,7 @@ function TempLegend({ range: [lo, hi] }: { range: [number, number] }) {
   );
 }
 
-function WindLegend() {
+function WindLegend({ flow }: { flow: 'idle' | 'loading' | 'error' }) {
   return (
     <>
       <p className="legend-title">Vento · km/h, tra parentesi la raffica · la freccia va dove soffia, più lunga = più forte</p>
@@ -258,6 +260,13 @@ function WindLegend() {
           );
         })}
       </ul>
+      <p className="legend-note">
+        {flow === 'loading'
+          ? 'Carico le linee del vento…'
+          : flow === 'error'
+            ? 'Linee del vento non disponibili ora: restano le frecce delle stazioni.'
+            : 'Le linee animate sono il vento previsto dal modello ICON per quest\'ora (Open-Meteo), stessi colori; le frecce sono le misure delle stazioni.'}
+      </p>
     </>
   );
 }
